@@ -1,3 +1,4 @@
+// Package game contains the deterministic game model
 package game
 
 import (
@@ -5,16 +6,20 @@ import (
 	"strconv"
 )
 
+// Cashback is an integer number of percentage points. '0' means an empty cell.
 type Cashback uint64
 
+// Tile stores its value.
 type Tile struct {
 	Cashback Cashback
 }
 
+// IsValid reports whether the value is a positive power of two.
 func (c Cashback) IsValid() bool {
 	return c > 0 && c&(c-1) == 0
 }
 
+// ParseCashback accepts decimal integer percentage points without signs or units.
 func ParseCashback(raw string) (Cashback, error) {
 	if raw == "" {
 		return 0, fmt.Errorf("cashback must not be empty")

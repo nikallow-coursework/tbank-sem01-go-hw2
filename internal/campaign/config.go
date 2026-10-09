@@ -85,6 +85,11 @@ func parseConfig(input configJSON) (Config, error) {
 		return Config{}, err
 	}
 
+	rewards, err = validateRewards(rewards, capValue)
+	if err != nil {
+		return Config{}, err
+	}
+
 	return Config{
 		BoardSize: input.BoardSize, MovesLimit: input.MovesLimit,
 		SpawnRules: rules, RewardTable: rewards,
@@ -139,6 +144,35 @@ func parseRewards(input []rewardJSON) ([]Reward, error) {
 		}
 
 		rewards = append(rewards, Reward{Cashback: cashback, Reward: amount})
+	}
+
+	return rewards, nil
+}
+
+func validateRewards(rewards []Reward, capValue game.Cashback) ([]Reward, error) {
+	if len(rewards) == 0 {
+		return nil, fmt.Errorf("rewardTable must not be empty")
+	}
+
+	seen := make(map[game.Cashback]bool, len(rewards)+1)
+	for _, item := range rewards {
+		if seen[item.Cashback] {
+			return nil, fmt.Errorf("rewardTable: duplicate cashback %d", item.Cashback)
+		}
+		seen[item.Cashback] = true
+	}
+	if !seen[1] {
+		rewards = append(rewards, Reward{Cashback: 1, Reward: 0})
+		seen[1] = true
+	}
+
+	for level := game.Cashback(1); ; level *= 2 {
+		if !seen[level] {
+			return nil, fmt.Errorf("rewardTable: missing cashback %d", level)
+		}
+		if level == capValue {
+			break
+		}
 	}
 
 	return rewards, nil

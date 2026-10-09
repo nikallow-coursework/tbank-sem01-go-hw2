@@ -135,7 +135,7 @@ func TestBoardSize(t *testing.T) {
 func TestBoardAt(t *testing.T) {
 	t.Parallel()
 
-	board := Board{size: 3, cells: []Tile{
+	board := Board{size: 2, cells: []Tile{
 		{Cashback: 1},
 		{Cashback: 2},
 		{Cashback: 4},
@@ -147,8 +147,8 @@ func TestBoardAt(t *testing.T) {
 	}{
 		{position: Position{Row: 0, Col: 0}, want: Tile{Cashback: 1}},
 		{position: Position{Row: 0, Col: 1}, want: Tile{Cashback: 2}},
-		{position: Position{Row: 0, Col: 2}, want: Tile{Cashback: 4}},
-		{position: Position{Row: 1, Col: 0}, want: Tile{Cashback: 8}},
+		{position: Position{Row: 1, Col: 0}, want: Tile{Cashback: 4}},
+		{position: Position{Row: 1, Col: 1}, want: Tile{Cashback: 8}},
 	}
 
 	for _, tc := range cases {

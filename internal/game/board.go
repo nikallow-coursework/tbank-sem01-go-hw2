@@ -40,3 +40,22 @@ func (b Board) At(position Position) (Tile, error) {
 
 // Cells returns a defensive copy in row-major order.
 func (b Board) Cells() []Tile { return slices.Clone(b.cells) }
+
+// WithTile returns a new board with a tile in a previously empty cell.
+func (b Board) WithTile(position Position, tile Tile) (Board, error) {
+	current, err := b.At(position)
+	if err != nil {
+		return Board{}, err
+	}
+	if !tile.Cashback.IsValid() {
+		return Board{}, fmt.Errorf("tile cashback %d must be a positive power of two", tile.Cashback)
+	}
+	if current.Cashback != 0 {
+		return Board{}, ErrCellOccupied
+	}
+
+	cells := b.Cells()
+	cells[position.Row*b.size+position.Col] = tile
+
+	return Board{size: b.size, cells: cells}, nil
+}

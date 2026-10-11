@@ -1,30 +1,29 @@
 package campaign
 
 import (
-	"encoding/json"
 	"os"
 	"path/filepath"
 	"testing"
 )
 
-func readExample(t *testing.T) []byte {
-	t.Helper()
-
-	data, err := os.ReadFile(filepath.Join("..", "..", "examples", "campaign.json"))
-	if err != nil {
-		t.Fatal(err)
+func validInput() configJSON {
+	return configJSON{
+		BoardSize:  4,
+		MovesLimit: 100,
+		SpawnRules: []spawnRuleJSON{
+			{Cashback: "1", Probability: "0.85"},
+			{Cashback: "2", Probability: "0.15"},
+		},
+		RewardTable: []rewardJSON{
+			{Cashback: "2", Reward: "0"},
+			{Cashback: "4", Reward: "50"},
+			{Cashback: "8", Reward: "150"},
+			{Cashback: "16", Reward: "500"},
+			{Cashback: "32", Reward: "2000"},
+		},
+		MaxRewardCashback:    "32",
+		MaxRewardAllowedRate: "0.20",
 	}
-	return data
-}
-
-func exampleInput(t *testing.T) configJSON {
-	t.Helper()
-
-	var input configJSON
-	if err := json.Unmarshal(readExample(t), &input); err != nil {
-		t.Fatal(err)
-	}
-	return input
 }
 
 func writeJSON(t *testing.T, data []byte) string {
@@ -35,14 +34,4 @@ func writeJSON(t *testing.T, data []byte) string {
 		t.Fatal(err)
 	}
 	return path
-}
-
-func writeCampaign(t *testing.T, input configJSON) string {
-	t.Helper()
-
-	data, err := json.Marshal(input)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return writeJSON(t, data)
 }

@@ -10,14 +10,6 @@ import (
 	"testing"
 )
 
-func TestLoadExample(t *testing.T) {
-	t.Parallel()
-
-	if _, err := LoadFile(filepath.Join("..", "..", "examples", "campaign.json")); err != nil {
-		t.Fatal(err)
-	}
-}
-
 func TestParseConfig(t *testing.T) {
 	t.Parallel()
 

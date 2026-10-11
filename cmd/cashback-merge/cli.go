@@ -1,9 +1,12 @@
+// Package main provides the command-line entry point for Cashback Merge.
 package main
 
 import (
 	"cashbackmerge/internal/campaign"
 	"cashbackmerge/internal/game"
+	"cashbackmerge/internal/play"
 	"fmt"
+	"math/rand/v2"
 	"strings"
 )
 
@@ -17,7 +20,8 @@ func run(configPath string, seed uint64) error {
 	if err != nil {
 		return err
 	}
-	state, err := game.NewInitialState(config.BoardSize, config.MovesLimit, config.SpawnRules, seed)
+	rng := rand.New(rand.NewPCG(seed, 1))
+	state, err := play.NewInitialState(config.BoardSize, config.MovesLimit, config.SpawnRules, rng)
 	if err != nil {
 		return err
 	}

@@ -171,3 +171,31 @@ func TestBoardShiftRejectsInvalidMoveOrOverflow(t *testing.T) {
 		})
 	}
 }
+
+func TestBoardHasMoves(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name  string
+		board Board
+		want  bool
+	}{
+		{"zero value", Board{}, false},
+		{"empty", Board{size: 2, cells: tiles(0, 0, 0, 0)}, false},
+		{"free cell", Board{size: 2, cells: tiles(1, 0, 0, 0)}, true},
+		{"horizontal pair", Board{size: 2, cells: tiles(1, 1, 2, 4)}, true},
+		{"vertical pair", Board{size: 2, cells: tiles(1, 2, 1, 4)}, true},
+		{"blocked", Board{size: 2, cells: tiles(1, 2, 4, 8)}, false},
+		{"row boundary", Board{size: 2, cells: tiles(1, 2, 2, 4)}, false},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+
+			if got := test.board.HasMoves(); got != test.want {
+				t.Errorf("HasMoves = %t; want %t", got, test.want)
+			}
+		})
+	}
+}

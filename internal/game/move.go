@@ -80,3 +80,26 @@ func (b Board) Shift(move Move) (Board, uint64, bool, error) {
 
 	return nextBoard, totalScore, true, nil
 }
+
+// HasMoves reports whether a shift or a merge is possible.
+func (b Board) HasMoves() bool {
+	size := b.size
+	hasEmpty, hasTile := false, false
+
+	for boardIndex, tile := range b.cells {
+		if tile.Cashback == 0 {
+			hasEmpty = true
+			continue
+		}
+
+		hasTile = true
+		if boardIndex%size+1 < size && tile == b.cells[boardIndex+1] {
+			return true
+		}
+		if boardIndex/size+1 < size && tile == b.cells[boardIndex+size] {
+			return true
+		}
+	}
+
+	return hasEmpty && hasTile
+}

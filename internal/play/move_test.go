@@ -3,10 +3,12 @@ package play
 import (
 	"bytes"
 	"cashbackmerge/internal/game"
+	"errors"
 	"math"
 	"math/rand/v2"
 	"reflect"
 	"slices"
+	"strings"
 	"testing"
 )
 
@@ -229,6 +231,38 @@ func TestScoreOverflowPreservesStateAndRNG(t *testing.T) {
 
 	if !bytes.Equal(beforeRNG, sourceBytes(t, source)) {
 		t.Fatal("overflow consumed RNG")
+	}
+}
+
+func TestMovePropagatesSpawnError(t *testing.T) {
+	t.Parallel()
+
+	state := game.State{Board: testBoard(t, 2, 2, 2, 0, 0), MovesLimit: 10, MovesUsed: 1, Score: 7}
+	beforeCells := state.Board.Cells()
+	rules := []game.SpawnRule{{Cashback: 3, Weight: 1_000_000}}
+	rng := rand.New(rand.NewPCG(42, 1))
+
+	next, changed, err := ApplyMove(state, game.Left, rules, rng)
+	if err == nil {
+		t.Fatal("move with an invalid spawn tile accepted")
+	}
+
+	if !strings.HasPrefix(err.Error(), "spawn after move: ") {
+		t.Fatalf("error = %v; want spawn after move context", err)
+	}
+	if errors.Unwrap(err) == nil {
+		t.Fatalf("error = %v; want wrapped spawn error", err)
+	}
+
+	if changed {
+		t.Fatal("failed spawn was accepted as a move")
+	}
+	if !reflect.DeepEqual(next, state) {
+		t.Fatalf("state changed after failed spawn: %+v", next)
+	}
+
+	if !slices.Equal(state.Board.Cells(), beforeCells) {
+		t.Fatal("failed spawn changed source board")
 	}
 }
 

@@ -5,6 +5,7 @@ import (
 	"math/big"
 )
 
+// ProbabilityScale is the number of millionths representing a probability of 1.
 const ProbabilityScale uint64 = 1_000_000
 
 func parseProbability(raw string) (uint64, error) {

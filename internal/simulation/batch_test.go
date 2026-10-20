@@ -3,9 +3,11 @@ package simulation
 import (
 	"cashbackmerge/internal/game"
 	"cashbackmerge/internal/strategy"
+	"fmt"
 	"math"
 	"math/rand/v2"
 	"reflect"
+	"strings"
 	"testing"
 )
 
@@ -182,5 +184,81 @@ func TestRunReportsBothLimitOutcomes(t *testing.T) {
 		if result.MaxRewardPlayers != 3 || result.WithinLimit() != (allowed == 1000000) {
 			t.Fatalf("allowed=%d result=%+v", allowed, result)
 		}
+	}
+}
+
+func TestRunReportsPlayError(t *testing.T) {
+	t.Parallel()
+
+	config := exampleConfig(t)
+	config.BoardSize = 1
+
+	seeds := rand.New(rand.NewPCG(42, 0))
+	want := fmt.Sprintf("player 1, seed %d: boardSize:", seeds.Uint64())
+
+	result, err := Run(config, Options{Players: 2, Seed: 42, Strategy: "random"})
+	if err == nil {
+		t.Fatal("invalid board size accepted")
+	}
+	if !strings.HasPrefix(err.Error(), want) {
+		t.Fatalf("error = %v; want prefix %q", err, want)
+	}
+	if !reflect.DeepEqual(result, Result{}) {
+		t.Fatalf("failed batch returned statistics: %+v", result)
+	}
+}
+
+func TestRunReportsRewardError(t *testing.T) {
+	t.Parallel()
+
+	config := exampleConfig(t)
+	config.MovesLimit = 1
+	config.RewardTable = nil
+
+	result, err := Run(config, Options{Players: 2, Seed: 42, Strategy: "random"})
+	want := "player 1: rewardTable: missing cashback"
+	if err == nil {
+		t.Fatal("missing reward accepted")
+	}
+	if !strings.HasPrefix(err.Error(), want) {
+		t.Fatalf("error = %v; want prefix %q", err, want)
+	}
+	if !reflect.DeepEqual(result, Result{}) {
+		t.Fatalf("failed batch returned statistics: %+v", result)
+	}
+}
+
+func TestAddRejectsMissingRewardBeforeMutation(t *testing.T) {
+	t.Parallel()
+
+	config := exampleConfig(t)
+	config.RewardTable = nil
+
+	board, err := game.NewBoard(2)
+	if err != nil {
+		t.Fatal(err)
+	}
+	board, err = board.WithTile(game.Position{Row: 0, Col: 0}, game.Tile{Cashback: config.MaxRewardCashback})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	result := Result{
+		TotalScore: 12, MaxScore: 12, MaxRewardPlayers: 1,
+		MaxTiles: map[game.Cashback]uint64{config.MaxRewardCashback: 1}, Rewards: map[uint64]uint64{2000: 1},
+	}
+	want := result
+	want.MaxTiles = map[game.Cashback]uint64{config.MaxRewardCashback: 1}
+	want.Rewards = map[uint64]uint64{2000: 1}
+
+	err = result.add(game.State{Board: board, Score: 24}, config)
+	if err == nil {
+		t.Fatal("missing reward accepted")
+	}
+	if !strings.Contains(err.Error(), "rewardTable: missing cashback") {
+		t.Fatalf("error = %v; want missing reward", err)
+	}
+	if !reflect.DeepEqual(result, want) {
+		t.Fatalf("failed aggregation changed statistics: got %+v; want %+v", result, want)
 	}
 }

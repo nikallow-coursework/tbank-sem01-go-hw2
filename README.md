@@ -128,6 +128,8 @@ make run ARGS="simulate --config examples/campaign.json --players 10000 --strate
 Отчёт содержит параметры запуска, распределения максимальных плиток и наград, средний и максимальный score,
 число и долю игроков с максимальным уровнем награды, допустимую долю и статус.
 
+Пример отчёта: [examples/report.md](examples/report.md).
+
 ## Конфиг
 
 Пример: [examples/campaign.json](examples/campaign.json).

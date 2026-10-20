@@ -97,7 +97,15 @@ func runReplay(state game.State, rules []game.SpawnRule, rng *rand.Rand, rawMove
 		state = nextState
 	}
 
-	return state, printState(state, out)
+	if err := printState(state, out); err != nil {
+		return state, err
+	}
+
+	if _, err := fmt.Fprintf(out, "finished=%t\n", state.Finished); err != nil {
+		return state, fmt.Errorf("print replay status: %w", err)
+	}
+
+	return state, nil
 }
 
 // runInteractive reads one command per line until quit, EOF or game completion.

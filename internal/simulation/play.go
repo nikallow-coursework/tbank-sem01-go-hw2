@@ -11,6 +11,7 @@ import (
 
 // Play runs one game using a validated config and a move selection function
 func Play(config campaign.Config, seed uint64, choose func(game.Board, *rand.Rand) (game.Move, bool, error)) (game.State, error) {
+	// Strategy draws must not advance the tile spawning sequence.
 	spawnRNG := rand.New(rand.NewPCG(seed, 1))
 	moveRNG := rand.New(rand.NewPCG(seed, 2))
 

@@ -25,12 +25,12 @@ type Result struct {
 	Seed                 uint64
 	Strategy             string
 	MaxRewardCashback    game.Cashback
-	MaxRewardAllowedRate uint64
-	MaxTiles             map[game.Cashback]uint64
-	Rewards              map[uint64]uint64
+	MaxRewardAllowedRate uint64                   // Millionths, using campaign.ProbabilityScale
+	MaxTiles             map[game.Cashback]uint64 // Actual final maximum -> player count
+	Rewards              map[uint64]uint64        // Reward amount -> player count
 	TotalScore           uint64
 	MaxScore             uint64
-	MaxRewardPlayers     uint64
+	MaxRewardPlayers     uint64 // Players whose maximum tile reached MaxRewardCashback
 }
 
 // Run simulates a positive number of players using a config returned by LoadFile.
@@ -53,6 +53,7 @@ func Run(config campaign.Config, options Options) (Result, error) {
 		MaxTiles: make(map[game.Cashback]uint64), Rewards: make(map[uint64]uint64),
 	}
 
+	// Only this generator assigns session seeds, so game length cannot affect the next player
 	seeds := rand.New(rand.NewPCG(options.Seed, 0))
 	for player := uint64(0); player < options.Players; player++ {
 		sessionSeed := seeds.Uint64()
@@ -86,13 +87,16 @@ func (r *Result) add(state game.State, config campaign.Config) error {
 	r.Rewards[reward]++
 
 	if maximum >= config.MaxRewardCashback {
+		// Equal reward amounts at different levels do not imply reaching the threshold
 		r.MaxRewardPlayers++
 	}
 
 	return nil
 }
 
-// WithinLimit compares exact rates for a result returned by Run.
+// WithinLimit compares exact rates for a result returned by Run
+// winners/players <= allowed/scale is checked as winners*scale <= players*allowed
+// big.Int keeps both products exact even when uint64 multiplication would overflow
 func (r *Result) WithinLimit() bool {
 	var winners, players, scale, allowed big.Int
 	winners.SetUint64(r.MaxRewardPlayers)

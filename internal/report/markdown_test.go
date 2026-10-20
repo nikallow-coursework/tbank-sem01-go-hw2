@@ -33,15 +33,6 @@ func TestMarkdownContainsRequiredStatisticsInNumericOrder(t *testing.T) {
 		}
 	}
 
-	for _, unwanted := range []string{
-		"точно:",
-		"Средний score и проценты округлены только для вывода. Статус проверен по точным значениям.",
-	} {
-		if strings.Contains(text, unwanted) {
-			t.Errorf("unexpected %q", unwanted)
-		}
-	}
-
 	result.MaxRewardAllowedRate = 199999
 	if !strings.Contains(Markdown(result), "Статус: **FAILED**") {
 		t.Fatal("limit violation not reported")

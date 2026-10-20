@@ -17,7 +17,7 @@ default:
   interruptible: true
   cache:
     key:
-      files: [go.sum]
+      files: [ go.sum ]
     paths:
       - .cache/go-mod/
       - .cache/go-build/
@@ -27,12 +27,18 @@ lint:
   stage: lint
   image:
     name: ${GITLAB_DOCKER_PROXY}/golangci/golangci-lint:v2.12.2-alpine
-    entrypoint: [""]
+    entrypoint: [ "" ]
   script:
     - go mod tidy -diff
     - golangci-lint config verify
     - golangci-lint fmt --diff
     - golangci-lint run
+  rules:
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $CI_PROJECT_ID == "29003"
+      when: always
+    - if: $CI_MERGE_REQUEST_ID
+      when: always
+    - when: never
 
 test:
   stage: test
@@ -58,6 +64,12 @@ test:
       coverage_report:
         coverage_format: cobertura
         path: coverage.xml
+  rules:
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $CI_PROJECT_ID == "29003"
+      when: always
+    - if: $CI_MERGE_REQUEST_ID
+      when: always
+    - when: never
 
 build:
   stage: build
@@ -65,3 +77,9 @@ build:
     CGO_ENABLED: "0"
   script:
     - go build -trimpath -o bin/cashback-merge ./cmd/cashback-merge
+  rules:
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $CI_PROJECT_ID == "29003"
+      when: always
+    - if: $CI_MERGE_REQUEST_ID
+      when: always
+    - when: never

@@ -115,7 +115,7 @@ func parseSpawnRules(input []spawnRuleJSON) ([]game.SpawnRule, error) {
 			return nil, fmt.Errorf("spawnRules[%d].probability: %w", index, err)
 		}
 
-		if weight > probabilityScale-total {
+		if weight > ProbabilityScale-total {
 			return nil, fmt.Errorf("spawnRules probabilities must sum to 1")
 		}
 
@@ -123,7 +123,7 @@ func parseSpawnRules(input []spawnRuleJSON) ([]game.SpawnRule, error) {
 		rules = append(rules, game.SpawnRule{Cashback: cashback, Weight: weight})
 	}
 
-	if total != probabilityScale {
+	if total != ProbabilityScale {
 		return nil, fmt.Errorf("spawnRules probabilities must sum to 1")
 	}
 

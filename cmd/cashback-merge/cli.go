@@ -1,14 +1,19 @@
+// Package main provides the command-line entry point for Cashback Merge.
 package main
 
 import (
+	"bufio"
 	"cashbackmerge/internal/campaign"
 	"cashbackmerge/internal/game"
+	"cashbackmerge/internal/play"
 	"fmt"
+	"io"
+	"math/rand/v2"
 	"strings"
 )
 
-// run loads the campaign and prints the initial board.
-func run(configPath string, seed uint64) error {
+// run starts one seeded game in interactive or replay mode.
+func run(configPath string, seed uint64, moves string, in io.Reader, out io.Writer) error {
 	if configPath == "" {
 		return fmt.Errorf("config is required")
 	}
@@ -17,15 +22,120 @@ func run(configPath string, seed uint64) error {
 	if err != nil {
 		return err
 	}
-	state, err := game.NewInitialState(config.BoardSize, config.MovesLimit, config.SpawnRules, seed)
+	rng := rand.New(rand.NewPCG(seed, 1))
+	state, err := play.NewInitialState(config.BoardSize, config.MovesLimit, config.SpawnRules, rng)
 	if err != nil {
 		return err
 	}
-	return printBoard(state.Board)
+	if moves != "" {
+		return runReplay(state, config.SpawnRules, rng, moves, out)
+	}
+	return runInteractive(state, config.SpawnRules, rng, in, out)
+}
+
+// parseMove translates console commands into game directions
+func parseMove(command string) (game.Move, error) {
+	switch strings.ToUpper(strings.TrimSpace(command)) {
+	case "W", "UP":
+		return game.Up, nil
+	case "S", "DOWN":
+		return game.Down, nil
+	case "A", "LEFT":
+		return game.Left, nil
+	case "D", "RIGHT":
+		return game.Right, nil
+	default:
+		return "", fmt.Errorf("unknown move %q", command)
+	}
+}
+
+// runReplay validates the move list and prints the final state without reading input.
+func runReplay(state game.State, rules []game.SpawnRule, rng *rand.Rand, rawMoves string, out io.Writer) error {
+	commands := strings.Split(rawMoves, ",")
+	moves := make([]game.Move, len(commands))
+	for index, command := range commands {
+		move, err := parseMove(command)
+		if err != nil {
+			return fmt.Errorf("move %d: %w", index+1, err)
+		}
+		moves[index] = move
+	}
+
+	for _, move := range moves {
+		if state.Finished {
+			break
+		}
+		nextState, _, err := play.ApplyMove(state, move, rules, rng)
+		if err != nil {
+			return err
+		}
+		state = nextState
+	}
+	return printState(state, out)
+}
+
+// runInteractive reads one command per line until quit, EOF or game completion.
+func runInteractive(state game.State, rules []game.SpawnRule, rng *rand.Rand, in io.Reader, out io.Writer) error {
+	if err := printState(state, out); err != nil {
+		return err
+	}
+	if _, err := fmt.Fprintln(out, "w=UP a=LEFT s=DOWN d=RIGHT, q=quit (Enter)"); err != nil {
+		return fmt.Errorf("print controls: %w", err)
+	}
+
+	scanner := bufio.NewScanner(in)
+	for !state.Finished {
+		if _, err := fmt.Fprint(out, "move: "); err != nil {
+			return fmt.Errorf("print prompt: %w", err)
+		}
+		if !scanner.Scan() {
+			if err := scanner.Err(); err != nil {
+				return fmt.Errorf("read command: %w", err)
+			}
+			return nil
+		}
+		command := strings.TrimSpace(scanner.Text())
+		if strings.EqualFold(command, "q") {
+			return nil
+		}
+		move, err := parseMove(command)
+		if err != nil {
+			if _, writeErr := fmt.Fprintln(out, "unknown command; use w/a/s/d or q"); writeErr != nil {
+				return fmt.Errorf("print command hint: %w", writeErr)
+			}
+			continue
+		}
+		nextState, changed, err := play.ApplyMove(state, move, rules, rng)
+		if err != nil {
+			return err
+		}
+		state = nextState
+		if !changed {
+			if _, err := fmt.Fprintln(out, "board did not change"); err != nil {
+				return fmt.Errorf("print unchanged move: %w", err)
+			}
+			continue
+		}
+		if err := printState(state, out); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// printState prints the board and counters for both console modes.
+func printState(state game.State, out io.Writer) error {
+	if err := printBoard(state.Board, out); err != nil {
+		return err
+	}
+	if _, err := fmt.Fprintf(out, "moves=%d/%d score=%d finished=%t\n", state.MovesUsed, state.MovesLimit, state.Score, state.Finished); err != nil {
+		return fmt.Errorf("print state: %w", err)
+	}
+	return nil
 }
 
 // printBoard prints empty cells as dots and tiles as cashback percentages.
-func printBoard(board game.Board) error {
+func printBoard(board game.Board, out io.Writer) error {
 	cells := board.Cells()
 	labels := make([]string, len(cells))
 	width := 1
@@ -45,7 +155,7 @@ func printBoard(board game.Board) error {
 	for row := range size {
 		lines[row] = strings.Join(labels[row*size:(row+1)*size], " ")
 	}
-	if _, err := fmt.Println(strings.Join(lines, "\n")); err != nil {
+	if _, err := fmt.Fprintln(out, strings.Join(lines, "\n")); err != nil {
 		return fmt.Errorf("print board: %w", err)
 	}
 

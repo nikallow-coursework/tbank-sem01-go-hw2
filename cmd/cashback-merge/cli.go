@@ -22,15 +22,37 @@ func run(configPath string, seed uint64, moves string, in io.Reader, out io.Writ
 	if err != nil {
 		return err
 	}
+
 	rng := rand.New(rand.NewPCG(seed, 1))
 	state, err := play.NewInitialState(config.BoardSize, config.MovesLimit, config.SpawnRules, rng)
 	if err != nil {
 		return err
 	}
+
 	if moves != "" {
-		return runReplay(state, config.SpawnRules, rng, moves, out)
+		state, err = runReplay(state, config.SpawnRules, rng, moves, out)
+	} else {
+		state, err = runInteractive(state, config.SpawnRules, rng, in, out)
 	}
-	return runInteractive(state, config.SpawnRules, rng, in, out)
+	if err != nil {
+		return err
+	}
+
+	if !state.Finished {
+		return nil
+	}
+
+	maximum := state.Board.MaxCashback()
+	reward, err := config.RewardFor(maximum)
+	if err != nil {
+		return err
+	}
+
+	if _, err := fmt.Fprintf(out, "maxTile=%d%% reward=%d\n", maximum, reward); err != nil {
+		return fmt.Errorf("print result: %w", err)
+	}
+
+	return nil
 }
 
 // parseMove translates console commands into game directions
@@ -50,14 +72,15 @@ func parseMove(command string) (game.Move, error) {
 }
 
 // runReplay validates the move list and prints the final state without reading input.
-func runReplay(state game.State, rules []game.SpawnRule, rng *rand.Rand, rawMoves string, out io.Writer) error {
+func runReplay(state game.State, rules []game.SpawnRule, rng *rand.Rand, rawMoves string, out io.Writer) (game.State, error) {
 	commands := strings.Split(rawMoves, ",")
 	moves := make([]game.Move, len(commands))
 	for index, command := range commands {
 		move, err := parseMove(command)
 		if err != nil {
-			return fmt.Errorf("move %d: %w", index+1, err)
+			return state, fmt.Errorf("move %d: %w", index+1, err)
 		}
+
 		moves[index] = move
 	}
 
@@ -65,62 +88,85 @@ func runReplay(state game.State, rules []game.SpawnRule, rng *rand.Rand, rawMove
 		if state.Finished {
 			break
 		}
+
 		nextState, _, err := play.ApplyMove(state, move, rules, rng)
 		if err != nil {
-			return err
+			return state, err
 		}
+
 		state = nextState
 	}
-	return printState(state, out)
+
+	if err := printState(state, out); err != nil {
+		return state, err
+	}
+
+	if _, err := fmt.Fprintf(out, "finished=%t\n", state.Finished); err != nil {
+		return state, fmt.Errorf("print replay status: %w", err)
+	}
+
+	return state, nil
 }
 
 // runInteractive reads one command per line until quit, EOF or game completion.
-func runInteractive(state game.State, rules []game.SpawnRule, rng *rand.Rand, in io.Reader, out io.Writer) error {
+func runInteractive(state game.State, rules []game.SpawnRule, rng *rand.Rand, in io.Reader, out io.Writer) (game.State, error) {
 	if err := printState(state, out); err != nil {
-		return err
+		return state, err
 	}
+
 	if _, err := fmt.Fprintln(out, "w=UP a=LEFT s=DOWN d=RIGHT, q=quit (Enter)"); err != nil {
-		return fmt.Errorf("print controls: %w", err)
+		return state, fmt.Errorf("print controls: %w", err)
 	}
 
 	scanner := bufio.NewScanner(in)
 	for !state.Finished {
 		if _, err := fmt.Fprint(out, "move: "); err != nil {
-			return fmt.Errorf("print prompt: %w", err)
+			return state, fmt.Errorf("print prompt: %w", err)
 		}
+
 		if !scanner.Scan() {
 			if err := scanner.Err(); err != nil {
-				return fmt.Errorf("read command: %w", err)
+				return state, fmt.Errorf("read command: %w", err)
 			}
-			return nil
+
+			return state, nil
 		}
+
 		command := strings.TrimSpace(scanner.Text())
 		if strings.EqualFold(command, "q") {
-			return nil
+			return state, nil
 		}
+
 		move, err := parseMove(command)
 		if err != nil {
 			if _, writeErr := fmt.Fprintln(out, "unknown command; use w/a/s/d or q"); writeErr != nil {
-				return fmt.Errorf("print command hint: %w", writeErr)
+				return state, fmt.Errorf("print command hint: %w", writeErr)
 			}
+
 			continue
 		}
+
 		nextState, changed, err := play.ApplyMove(state, move, rules, rng)
 		if err != nil {
-			return err
+			return state, err
 		}
+
 		state = nextState
+
 		if !changed {
 			if _, err := fmt.Fprintln(out, "board did not change"); err != nil {
-				return fmt.Errorf("print unchanged move: %w", err)
+				return state, fmt.Errorf("print unchanged move: %w", err)
 			}
+
 			continue
 		}
+
 		if err := printState(state, out); err != nil {
-			return err
+			return state, err
 		}
 	}
-	return nil
+
+	return state, nil
 }
 
 // printState prints the board and counters for both console modes.
@@ -128,9 +174,11 @@ func printState(state game.State, out io.Writer) error {
 	if err := printBoard(state.Board, out); err != nil {
 		return err
 	}
-	if _, err := fmt.Fprintf(out, "moves=%d/%d score=%d finished=%t\n", state.MovesUsed, state.MovesLimit, state.Score, state.Finished); err != nil {
+
+	if _, err := fmt.Fprintf(out, "moves=%d/%d score=%d\n", state.MovesUsed, state.MovesLimit, state.Score); err != nil {
 		return fmt.Errorf("print state: %w", err)
 	}
+
 	return nil
 }
 
@@ -144,8 +192,10 @@ func printBoard(board game.Board, out io.Writer) error {
 		if tile.Cashback != 0 {
 			labels[index] = fmt.Sprintf("%d%%", tile.Cashback)
 		}
+
 		width = max(width, len(labels[index]))
 	}
+
 	for index, label := range labels {
 		labels[index] = fmt.Sprintf("%*s", width, label)
 	}
@@ -155,6 +205,7 @@ func printBoard(board game.Board, out io.Writer) error {
 	for row := range size {
 		lines[row] = strings.Join(labels[row*size:(row+1)*size], " ")
 	}
+
 	if _, err := fmt.Fprintln(out, strings.Join(lines, "\n")); err != nil {
 		return fmt.Errorf("print board: %w", err)
 	}

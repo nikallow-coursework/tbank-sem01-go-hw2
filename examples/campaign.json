@@ -1,7 +1,7 @@
 {
   "_note": "Example config",
   "boardSize": 4,
-  "movesLimit": 100,
+  "movesLimit": 40,
   "spawnRules": [
     {"cashback": "1", "probability": "0.85"},
     {"cashback": "2", "probability": "0.15"}
